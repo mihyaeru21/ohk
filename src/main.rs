@@ -2,8 +2,8 @@
 
 mod hook;
 mod ime;
-mod message_window;
 mod ui;
+mod window;
 
 fn main() {
     env_logger::init();
