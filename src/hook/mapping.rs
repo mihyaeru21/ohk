@@ -6,16 +6,13 @@ pub enum UD {
     Down,
 }
 
+/// キーを離したときに実行する動作
 #[derive(Debug, PartialEq, Eq)]
-pub struct Event {
-    pub code: u16,
-    pub state: UD,
-}
-
-impl Event {
-    pub fn new(code: u16, state: UD) -> Self {
-        Self { code, state }
-    }
+pub enum Action {
+    /// キーイベントを送る
+    Key(u16, UD),
+    /// フォーカス中のウィンドウの IME をオン (true) / オフ (false) にする
+    SetIme(bool),
 }
 
 #[derive(Debug)]
@@ -57,31 +54,29 @@ pub fn map(code: u16, state: &State) -> Option<u16> {
     }
 }
 
-pub fn map_on_up(code: u16, state: &State) -> Option<Vec<Event>> {
+pub fn map_on_up(code: u16, state: &State) -> Option<Vec<Action>> {
     match code {
-        // OHK_META: OHK_META のあとに変換
+        // OHK_META: OHK_META のあとに IME オン
         keys::OHK_META => {
             if state.just_down_up {
                 Some(vec![
-                    Event::new(keys::OHK_META, UD::Up),
-                    Event::new(keys::HENKAN, UD::Down),
-                    Event::new(keys::HENKAN, UD::Up),
+                    Action::Key(keys::OHK_META, UD::Up),
+                    Action::SetIme(true),
                 ])
             } else {
                 None
             }
         }
-        // left alt: left alt のあとに無変換
+        // left alt: left alt のあとに IME オフ
         // undefined を挟むことでメニューにカーソルが吸われるのを抑制する（以下をパクった）
         // https://github.com/karakaram/alt-ime-ahk/blob/master/alt-ime-ahk.ahk#L110
         keys::LEFT_ALT => {
             if state.just_down_up {
                 Some(vec![
-                    Event::new(keys::UNDEFINED, UD::Down),
-                    Event::new(keys::UNDEFINED, UD::Up),
-                    Event::new(keys::LEFT_ALT, UD::Up),
-                    Event::new(keys::MUHENKAN, UD::Down),
-                    Event::new(keys::MUHENKAN, UD::Up),
+                    Action::Key(keys::UNDEFINED, UD::Down),
+                    Action::Key(keys::UNDEFINED, UD::Up),
+                    Action::Key(keys::LEFT_ALT, UD::Up),
+                    Action::SetIme(false),
                 ])
             } else {
                 None
@@ -89,11 +84,10 @@ pub fn map_on_up(code: u16, state: &State) -> Option<Vec<Event>> {
         }
         keys::OPEN_BRACKET => {
             if state.ctrl() {
-                // ctrl-[: ctrl-[ のあとに無変換
+                // ctrl-[: ctrl-[ のあとに IME オフ
                 Some(vec![
-                    Event::new(keys::OPEN_BRACKET, UD::Up),
-                    Event::new(keys::MUHENKAN, UD::Down),
-                    Event::new(keys::MUHENKAN, UD::Up),
+                    Action::Key(keys::OPEN_BRACKET, UD::Up),
+                    Action::SetIme(false),
                 ])
             } else {
                 None
