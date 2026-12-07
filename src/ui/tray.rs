@@ -1,8 +1,14 @@
 //! Win32 API を直接使ったトレイアイコンの実装。
 //!
-//! メッセージ専用ウィンドウを 1 つ作り、トレイアイコンからの通知と
+//! 表示しないウィンドウを 1 つ作り、トレイアイコンからの通知と
 //! 右クリックメニューのコマンドをそのウィンドウプロシージャで受け取る。
+//!
+//! Explorer が再起動するとトレイアイコンは消えてしまうので、
+//! 再起動時にブロードキャストされる `TaskbarCreated` を受けてアイコンを追加し直す。
+//! このメッセージはメッセージ専用ウィンドウには届かないため、
+//! 表示しないトップレベルウィンドウを使っている。
 
+use std::sync::atomic::{AtomicU32, Ordering};
 use windows::{
     Win32::{
         Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM},
@@ -12,9 +18,10 @@ use windows::{
                 Shell_NotifyIconW,
             },
             WindowsAndMessaging::{
-                AppendMenuW, CreatePopupMenu, DefWindowProcW, DestroyMenu, DestroyWindow,
-                DispatchMessageW, GetCursorPos, GetMessageW, IDI_APPLICATION, LoadIconW, MF_STRING,
-                MSG, PostMessageW, PostQuitMessage, SetForegroundWindow, TPM_BOTTOMALIGN,
+                AppendMenuW, ChangeWindowMessageFilterEx, CreatePopupMenu, DefWindowProcW,
+                DestroyMenu, DestroyWindow, DispatchMessageW, GetCursorPos, GetMessageW,
+                IDI_APPLICATION, LoadIconW, MF_STRING, MSG, MSGFLT_ALLOW, PostMessageW,
+                PostQuitMessage, RegisterWindowMessageW, SetForegroundWindow, TPM_BOTTOMALIGN,
                 TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage, WM_APP, WM_COMMAND, WM_DESTROY,
                 WM_NULL, WM_RBUTTONUP,
             },
@@ -35,12 +42,31 @@ const TRAY_ID: u32 = 1;
 /// メニュー項目「Exit」のコマンド ID
 const ID_EXIT: usize = 1;
 
-pub fn run() -> Result<()> {
-    let hwnd = window::create_message_only(CLASS_NAME, Some(window_proc))?;
+/// Explorer の起動（再起動）時にブロードキャストされる `TaskbarCreated` のメッセージ ID。
+/// 実行時に登録して決まる値なので定数にできない。0 は未登録。
+static WM_TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
 
+pub fn run() -> Result<()> {
+    let taskbar_created = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };
+    if taskbar_created == 0 {
+        return Err(Error::from_thread());
+    }
+    WM_TASKBAR_CREATED.store(taskbar_created, Ordering::Relaxed);
+
+    let hwnd = window::create_hidden(CLASS_NAME, Some(window_proc))?;
+
+    // 管理者権限で動いているときも、Explorer からの TaskbarCreated を受け取れるようにする
+    // https://learn.microsoft.com/en-us/windows/win32/shell/taskbar#taskbar-creation-notification
+    if let Err(e) =
+        unsafe { ChangeWindowMessageFilterEx(hwnd, taskbar_created, MSGFLT_ALLOW, None) }
+    {
+        log::warn!("failed to allow TaskbarCreated message: {e}");
+    }
+
+    // ログオン直後などで Explorer の準備ができていないと失敗する。
+    // その場合も TaskbarCreated を受け取った時点で追加されるので、続行する
     if let Err(e) = add_tray_icon(hwnd) {
-        unsafe { DestroyWindow(hwnd)? };
-        return Err(e);
+        log::warn!("failed to add tray icon, waiting for the taskbar: {e}");
     }
 
     message_loop()
@@ -127,6 +153,10 @@ unsafe extern "system" fn window_proc(
             let result = remove_tray_icon(hwnd);
             unsafe { PostQuitMessage(0) };
             result
+        }
+        _ if msg != 0 && msg == WM_TASKBAR_CREATED.load(Ordering::Relaxed) => {
+            log::info!("taskbar created, adding tray icon again");
+            add_tray_icon(hwnd)
         }
         _ => return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
     };
