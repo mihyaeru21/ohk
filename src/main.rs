@@ -5,7 +5,7 @@ mod ui;
 
 fn main() {
     env_logger::init();
-    hook::register_hook();
+    hook::register_hook().expect("failed to register hook");
     ui::run();
-    hook::unregister_hook();
+    hook::unregister_hook().expect("failed to unregister hook");
 }

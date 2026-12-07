@@ -5,7 +5,6 @@ authors = ["Mihyaeru <mihyaeru21@gmail.com>"]
 edition = "2024"
 
 [dependencies]
-winapi = { version = "0.3", features = ["winuser", "libloaderapi", "minwindef", "windef", "impl-default"] }
 nwg = { version = "1.0.13", package = "native-windows-gui" }
 log = "0.4"
 env_logger = "0.11"

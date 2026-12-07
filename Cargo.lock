@@ -255,7 +255,6 @@ dependencies = [
  "env_logger",
  "log",
  "native-windows-gui",
- "winapi",
  "windows",
 ]
 

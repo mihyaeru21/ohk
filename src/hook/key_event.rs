@@ -1,7 +1,7 @@
 use std::fmt;
-use winapi::um::winuser::{
-    KBDLLHOOKSTRUCT, LLKHF_ALTDOWN, LLKHF_EXTENDED, LLKHF_INJECTED, LLKHF_LOWER_IL_INJECTED,
-    LLKHF_UP,
+use windows::Win32::UI::WindowsAndMessaging::{
+    KBDLLHOOKSTRUCT, KBDLLHOOKSTRUCT_FLAGS, LLKHF_ALTDOWN, LLKHF_EXTENDED, LLKHF_INJECTED,
+    LLKHF_LOWER_IL_INJECTED, LLKHF_UP,
 };
 
 pub struct KeyEvent {
@@ -21,24 +21,28 @@ impl KeyEvent {
         self.raw.scanCode as u16
     }
 
+    fn has_flag(&self, flag: KBDLLHOOKSTRUCT_FLAGS) -> bool {
+        (self.raw.flags & flag).0 != 0
+    }
+
     pub fn is_extended(&self) -> bool {
-        self.raw.flags & LLKHF_EXTENDED > 0
+        self.has_flag(LLKHF_EXTENDED)
     }
 
     pub fn is_lower_il_injected(&self) -> bool {
-        self.raw.flags & LLKHF_LOWER_IL_INJECTED > 0
+        self.has_flag(LLKHF_LOWER_IL_INJECTED)
     }
 
     pub fn is_injected(&self) -> bool {
-        self.raw.flags & LLKHF_INJECTED > 0
+        self.has_flag(LLKHF_INJECTED)
     }
 
     pub fn is_altdown(&self) -> bool {
-        self.raw.flags & LLKHF_ALTDOWN > 0
+        self.has_flag(LLKHF_ALTDOWN)
     }
 
     pub fn is_up(&self) -> bool {
-        self.raw.flags & LLKHF_UP > 0
+        self.has_flag(LLKHF_UP)
     }
 }
 
