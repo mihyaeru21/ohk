@@ -140,19 +140,32 @@ unsafe fn handle_key_event(raw: KBDLLHOOKSTRUCT) -> Option<LRESULT> {
 
             // up に合わせた挙動
             if event.is_up()
-                && let Some(mapped_events) = mapping::map_on_up(event.vk_code(), &state)
+                && let Some(actions) = mapping::map_on_up(event.vk_code(), &state)
             {
-                let inputs: Vec<INPUT> = mapped_events
-                    .iter()
-                    .map(|me| create_input(me.code, me.state == mapping::UD::Up))
-                    .collect();
+                let mut inputs = Vec::new();
+                let mut sends_same_key = false;
+                let mut ime_open = None;
+                for action in &actions {
+                    match *action {
+                        mapping::Action::Key(code, ref ud) => {
+                            inputs.push(create_input(code, *ud == mapping::UD::Up));
+                            sends_same_key |= code == event.vk_code();
+                        }
+                        mapping::Action::SetIme(open) => ime_open = Some(open),
+                    }
+                }
 
-                if mapped_events.iter().any(|me| me.code == event.vk_code()) {
+                if sends_same_key {
                     (*global_state).sending_same_key = true;
                     send_inputs(&inputs);
                     (*global_state).sending_same_key = false;
                 } else {
                     send_inputs(&inputs);
+                }
+
+                // IME の切り替えはメッセージループ側で行われるので、必ず上のキー送信の後になる
+                if let Some(open) = ime_open {
+                    crate::ime::request_open_status(open);
                 }
                 return SUPPRESS;
             }
