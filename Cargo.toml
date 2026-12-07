@@ -2,7 +2,7 @@
 name = "ohk"
 version = "0.1.0"
 authors = ["Mihyaeru <mihyaeru21@gmail.com>"]
-edition = "2018"
+edition = "2024"
 
 [dependencies]
 winapi = { version = "0.3", features = ["winuser", "libloaderapi", "minwindef", "windef", "impl-default"] }
