@@ -50,6 +50,9 @@ pub fn map(code: u16, state: &State) -> Option<u16> {
         keys::F => Some(keys::RIGHT),
         keys::E => Some(keys::UP),
         keys::G => Some(keys::END),
+        // ThinkPad の配列風に、↑ の左右に PgUp / PgDn を置く
+        keys::W => Some(keys::PAGE_UP),
+        keys::R => Some(keys::PAGE_DOWN),
         _ => None,
     }
 }
