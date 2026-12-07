@@ -12,7 +12,7 @@
     - meta + s: ←
     - meta + d: ↓
     - meta + f: →
-    - meta + d: ↑
+    - meta + e: ↑
 - ctrl + [ で IME オフも追加
   - vim のインサートモードから抜けるときに IME をオフにしたい
 
