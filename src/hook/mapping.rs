@@ -2,8 +2,8 @@ use super::keys;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum UD {
-    UP,
-    DOWN,
+    Up,
+    Down,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -63,9 +63,9 @@ pub fn map_on_up(code: u16, state: &State) -> Option<Vec<Event>> {
         keys::OHK_META => {
             if state.just_down_up {
                 Some(vec![
-                    Event::new(keys::OHK_META, UD::UP),
-                    Event::new(keys::HENKAN, UD::DOWN),
-                    Event::new(keys::HENKAN, UD::UP),
+                    Event::new(keys::OHK_META, UD::Up),
+                    Event::new(keys::HENKAN, UD::Down),
+                    Event::new(keys::HENKAN, UD::Up),
                 ])
             } else {
                 None
@@ -77,11 +77,11 @@ pub fn map_on_up(code: u16, state: &State) -> Option<Vec<Event>> {
         keys::LEFT_ALT => {
             if state.just_down_up {
                 Some(vec![
-                    Event::new(keys::UNDEFINED, UD::DOWN),
-                    Event::new(keys::UNDEFINED, UD::UP),
-                    Event::new(keys::LEFT_ALT, UD::UP),
-                    Event::new(keys::MUHENKAN, UD::DOWN),
-                    Event::new(keys::MUHENKAN, UD::UP),
+                    Event::new(keys::UNDEFINED, UD::Down),
+                    Event::new(keys::UNDEFINED, UD::Up),
+                    Event::new(keys::LEFT_ALT, UD::Up),
+                    Event::new(keys::MUHENKAN, UD::Down),
+                    Event::new(keys::MUHENKAN, UD::Up),
                 ])
             } else {
                 None
@@ -91,9 +91,9 @@ pub fn map_on_up(code: u16, state: &State) -> Option<Vec<Event>> {
             if state.ctrl() {
                 // ctrl-[: ctrl-[ のあとに無変換
                 Some(vec![
-                    Event::new(keys::OPEN_BRACKET, UD::UP),
-                    Event::new(keys::MUHENKAN, UD::DOWN),
-                    Event::new(keys::MUHENKAN, UD::UP),
+                    Event::new(keys::OPEN_BRACKET, UD::Up),
+                    Event::new(keys::MUHENKAN, UD::Down),
+                    Event::new(keys::MUHENKAN, UD::Up),
                 ])
             } else {
                 None
