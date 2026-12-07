@@ -101,10 +101,10 @@ unsafe extern "system" fn handler(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT 
     unsafe {
         // code が負のときは何もせず次のフックに渡す決まりになっている
         // https://learn.microsoft.com/ja-jp/windows/win32/winmsg/lowlevelkeyboardproc
-        if code >= 0 {
-            if let Some(result) = handle_key_event(*(lp.0 as *const KBDLLHOOKSTRUCT)) {
-                return result;
-            }
+        if code >= 0
+            && let Some(result) = handle_key_event(*(lp.0 as *const KBDLLHOOKSTRUCT))
+        {
+            return result;
         }
 
         CallNextHookEx(Some(H_HOOK), code, wp, lp)
@@ -119,11 +119,11 @@ unsafe fn handle_key_event(raw: KBDLLHOOKSTRUCT) -> Option<LRESULT> {
 
     // 単一キーを別のキーにマッピングする挙動
     // このときだけは injected なイベントはスルーする
-    if !event.is_injected() {
-        if let Some(mapped_code) = mapping::map_simply(event.vk_code()) {
-            send_inputs(&[create_input(mapped_code, event.is_up())]);
-            return SUPPRESS;
-        }
+    if !event.is_injected()
+        && let Some(mapped_code) = mapping::map_simply(event.vk_code())
+    {
+        send_inputs(&[create_input(mapped_code, event.is_up())]);
+        return SUPPRESS;
     }
 
     // static mut への参照を直接作らないよう、生ポインタ経由でアクセスする
@@ -139,22 +139,22 @@ unsafe fn handle_key_event(raw: KBDLLHOOKSTRUCT) -> Option<LRESULT> {
             }
 
             // up に合わせた挙動
-            if event.is_up() {
-                if let Some(mapped_events) = mapping::map_on_up(event.vk_code(), &state) {
-                    let inputs: Vec<INPUT> = mapped_events
-                        .iter()
-                        .map(|me| create_input(me.code, me.state == mapping::UD::UP))
-                        .collect();
+            if event.is_up()
+                && let Some(mapped_events) = mapping::map_on_up(event.vk_code(), &state)
+            {
+                let inputs: Vec<INPUT> = mapped_events
+                    .iter()
+                    .map(|me| create_input(me.code, me.state == mapping::UD::Up))
+                    .collect();
 
-                    if mapped_events.iter().any(|me| me.code == event.vk_code()) {
-                        (*global_state).sending_same_key = true;
-                        send_inputs(&inputs);
-                        (*global_state).sending_same_key = false;
-                    } else {
-                        send_inputs(&inputs);
-                    }
-                    return SUPPRESS;
+                if mapped_events.iter().any(|me| me.code == event.vk_code()) {
+                    (*global_state).sending_same_key = true;
+                    send_inputs(&inputs);
+                    (*global_state).sending_same_key = false;
+                } else {
+                    send_inputs(&inputs);
                 }
+                return SUPPRESS;
             }
         }
 
