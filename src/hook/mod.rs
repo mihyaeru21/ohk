@@ -14,8 +14,8 @@ use winapi::{
         errhandlingapi::GetLastError,
         libloaderapi::GetModuleHandleW,
         winuser::{
-            CallNextHookEx, SendInput, SetWindowsHookExW, UnhookWindowsHookEx, INPUT,
-            INPUT_KEYBOARD, KBDLLHOOKSTRUCT, KEYEVENTF_KEYUP, WH_KEYBOARD_LL,
+            CallNextHookEx, INPUT, INPUT_KEYBOARD, KBDLLHOOKSTRUCT, KEYEVENTF_KEYUP, SendInput,
+            SetWindowsHookExW, UnhookWindowsHookEx, WH_KEYBOARD_LL,
         },
     },
 };
@@ -52,7 +52,7 @@ pub fn unregister_hook() {
             let ret = UnhookWindowsHookEx(H_HOOK);
             if ret == 0 {
                 let code = GetLastError();
-                panic!(format!("failed to unregister hook! code: {:?}", code));
+                panic!("failed to unregister hook! code: {:?}", code);
             }
         }
     }
@@ -62,76 +62,85 @@ pub fn unregister_hook() {
 // https://docs.microsoft.com/en-us/windows/win32/api/winuser/ns-winuser-input
 // https://docs.microsoft.com/en-us/windows/win32/api/winuser/ns-winuser-keybdinput
 unsafe fn create_input(code: u16, is_up: bool) -> INPUT {
-    let mut input = INPUT::default();
-    input.type_ = INPUT_KEYBOARD;
-    let mut ki = input.u.ki_mut();
-    ki.wVk = code;
-    ki.dwFlags = if is_up { KEYEVENTF_KEYUP } else { 0 };
-    input
+    unsafe {
+        let mut input = INPUT::default();
+        input.type_ = INPUT_KEYBOARD;
+        let ki = input.u.ki_mut();
+        ki.wVk = code;
+        ki.dwFlags = if is_up { KEYEVENTF_KEYUP } else { 0 };
+        input
+    }
 }
 
 // SendInput については以下を参照
 // https://docs.microsoft.com/ja-jp/windows/win32/api/winuser/nf-winuser-sendinput
 unsafe fn send_inputs(mut inputs: Vec<INPUT>) {
-    SendInput(
-        inputs.len() as u32,
-        inputs.as_mut_ptr(),
-        std::mem::size_of::<INPUT>() as c_int,
-    );
-    // TODO: check result
+    unsafe {
+        SendInput(
+            inputs.len() as u32,
+            inputs.as_mut_ptr(),
+            std::mem::size_of::<INPUT>() as c_int,
+        );
+        // TODO: check result
+    }
 }
 
 // この関数のインタフェースについては以下を参照
 // https://docs.microsoft.com/ja-jp/windows/win32/api/winuser/nc-winuser-hookproc
 // https://docs.microsoft.com/ja-jp/windows/win32/api/winuser/ns-winuser-kbdllhookstruct
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn handler(code: c_int, wp: WPARAM, lp: LPARAM) -> LRESULT {
-    if let Some(mut k) = ptr::NonNull::new(lp as *mut KBDLLHOOKSTRUCT) {
-        let event = KeyEvent::new(*k.as_mut());
+    unsafe {
+        if let Some(mut k) = ptr::NonNull::new(lp as *mut KBDLLHOOKSTRUCT) {
+            let event = KeyEvent::new(*k.as_mut());
 
-        // 単一キーを別のキーにマッピングする挙動
-        // このときだけは injected なイベントはスルーする
-        if !event.is_injected() {
-            if let Some(mapped_code) = mapping::map_simply(event.vk_code()) {
-                let inputs = vec![create_input(mapped_code, event.is_up())];
-                send_inputs(inputs);
-                return -1;
-            }
-        }
-
-        if !STATE.sending_same_key {
-            let state = STATE.as_mapping_state(&event);
-
-            if let Some(mapped_code) = mapping::map(event.vk_code(), &state) {
-                let inputs = vec![create_input(mapped_code, event.is_up())];
-                send_inputs(inputs);
-                return -1;
-            }
-
-            // up に合わせた挙動
-            if event.is_up() {
-                if let Some(mapped_events) = mapping::map_on_up(event.vk_code(), &state) {
-                    let inputs = mapped_events
-                        .iter()
-                        .map(|me| create_input(me.code, me.state == mapping::UD::UP))
-                        .collect();
-
-                    if mapped_events.iter().any(|me| me.code == event.vk_code()) {
-                        STATE.sending_same_key = true;
-                        send_inputs(inputs);
-                        STATE.sending_same_key = false;
-                    } else {
-                        send_inputs(inputs);
-                    }
+            // 単一キーを別のキーにマッピングする挙動
+            // このときだけは injected なイベントはスルーする
+            if !event.is_injected() {
+                if let Some(mapped_code) = mapping::map_simply(event.vk_code()) {
+                    let inputs = vec![create_input(mapped_code, event.is_up())];
+                    send_inputs(inputs);
                     return -1;
                 }
             }
+
+            // static mut への参照を直接作らないよう、生ポインタ経由でアクセスする
+            let global_state = &raw mut STATE;
+
+            if !(*global_state).sending_same_key {
+                let state = (*global_state).as_mapping_state(&event);
+
+                if let Some(mapped_code) = mapping::map(event.vk_code(), &state) {
+                    let inputs = vec![create_input(mapped_code, event.is_up())];
+                    send_inputs(inputs);
+                    return -1;
+                }
+
+                // up に合わせた挙動
+                if event.is_up() {
+                    if let Some(mapped_events) = mapping::map_on_up(event.vk_code(), &state) {
+                        let inputs = mapped_events
+                            .iter()
+                            .map(|me| create_input(me.code, me.state == mapping::UD::UP))
+                            .collect();
+
+                        if mapped_events.iter().any(|me| me.code == event.vk_code()) {
+                            (*global_state).sending_same_key = true;
+                            send_inputs(inputs);
+                            (*global_state).sending_same_key = false;
+                        } else {
+                            send_inputs(inputs);
+                        }
+                        return -1;
+                    }
+                }
+            }
+
+            log::info!("{:?}", event);
+
+            (*global_state).update(event);
         }
 
-        log::info!("{:?}", event);
-
-        STATE.update(event);
+        CallNextHookEx(H_HOOK, code, wp, lp)
     }
-
-    CallNextHookEx(H_HOOK, code, wp, lp)
 }
