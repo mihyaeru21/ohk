@@ -24,7 +24,7 @@ use windows::{
     core::{Error, Result, w},
 };
 
-use crate::message_window;
+use crate::window;
 
 /// IME の切り替え依頼。wparam が 0 ならオフ、それ以外ならオン。
 const WM_SET_IME_OPEN: u32 = WM_APP + 1;
@@ -40,7 +40,7 @@ thread_local! {
 /// [`request_open_status`] を呼ぶスレッド（= キーボードフックを登録し、
 /// メッセージループを回すスレッド）で、フックを登録する前に呼ぶこと。
 pub fn init() -> Result<()> {
-    let hwnd = message_window::create(w!("ohk_ime"), Some(window_proc))?;
+    let hwnd = window::create_message_only(w!("ohk_ime"), Some(window_proc))?;
     WINDOW.set(Some(hwnd));
     Ok(())
 }

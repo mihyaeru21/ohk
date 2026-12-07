@@ -23,7 +23,7 @@ use windows::{
     core::{Error, PCWSTR, Result, w},
 };
 
-use crate::message_window;
+use crate::window;
 
 const CLASS_NAME: PCWSTR = w!("ohk_tray");
 const TOOLTIP: &str = "ohk";
@@ -36,7 +36,7 @@ const TRAY_ID: u32 = 1;
 const ID_EXIT: usize = 1;
 
 pub fn run() -> Result<()> {
-    let hwnd = message_window::create(CLASS_NAME, Some(window_proc))?;
+    let hwnd = window::create_message_only(CLASS_NAME, Some(window_proc))?;
 
     if let Err(e) = add_tray_icon(hwnd) {
         unsafe { DestroyWindow(hwnd)? };
