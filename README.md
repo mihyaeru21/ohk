@@ -13,6 +13,8 @@
     - meta + d: ↓
     - meta + f: →
     - meta + e: ↑
+    - meta + w: PgUp
+    - meta + r: PgDn
 - ctrl + [ で IME オフも追加
   - vim のインサートモードから抜けるときに IME をオフにしたい
 
